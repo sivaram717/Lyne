@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile — Lyne</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="navbar-root"></div>
+
+  <div class="container" style="padding-top:24px; max-width:760px;">
+    <div class="card profile-header" id="profileHeader">
+      <div class="spinner"></div>
+    </div>
+
+    <div id="postsSection" style="margin-top:20px;"></div>
+  </div>
+
+  <!-- Feed-style expanded post list (shown when a grid tile is clicked) -->
+  <div class="container" style="max-width:600px;" id="expandedFeed"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/navbar.js"></script>
+  <script src="js/posts.js"></script>
+  <script>
+    Auth.requireLogin();
+    renderNavbar();
+
+    const params = new URLSearchParams(window.location.search);
+    const profileId = params.get('id');
+    const currentUser = Auth.getUser();
+    const isOwnProfile = String(profileId) === String(currentUser.id);
+
+    async function loadProfile() {
+      const headerEl = document.getElementById('profileHeader');
+      try {
+        const data = await apiFetch(`/users/${profileId}`);
+        const u = data.user;
+        headerEl.innerHTML = `
+          <img class="profile-avatar-lg" src="${avatarFor(u)}" alt="${escapeHTML(u.username)}" />
+          <div class="profile-fullname">${escapeHTML(u.fullname)}</div>
+          <div class="profile-username">@${escapeHTML(u.username)}</div>
+          ${u.bio ? `<div class="profile-bio">${escapeHTML(u.bio)}</div>` : ''}
+          <div class="profile-stats">
+            <div class="profile-stat"><div class="profile-stat-num">${u.stats.posts}</div><div class="profile-stat-label">Posts</div></div>
+            <div class="profile-stat" onclick="openFollowList('followers')"><div class="profile-stat-num">${u.stats.followers}</div><div class="profile-stat-label">Followers</div></div>
+            <div class="profile-stat" onclick="openFollowList('following')"><div class="profile-stat-num">${u.stats.following}</div><div class="profile-stat-label">Following</div></div>
+          </div>
+          <div class="profile-actions">
+            ${isOwnProfile
+              ? `<a href="edit-profile.html" class="btn btn-outline">Edit Profile</a>`
+              : `<button class="btn ${u.is_following ? 'btn-follow is-following' : 'btn-primary'}" id="followBtn" onclick="toggleFollow(${u.id}, this)">${u.is_following ? 'Following' : 'Follow'}</button>`
+            }
+          </div>
+          <div style="margin-top:8px; font-size:0.76rem; color:var(--text-muted);">Joined ${new Date(u.created_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</div>
+        `;
+      } catch (err) {
+        headerEl.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><div class="title">Profile not found</div></div>`;
+      }
+    }
+
+    async function loadUserPosts() {
+      const section = document.getElementById('postsSection');
+      try {
+        const data = await apiFetch(`/users/${profileId}/posts`);
+        if (!data.posts.length) {
+          section.innerHTML = `<div class="card empty-state"><div class="icon">🗂️</div><div class="title">No posts yet</div></div>`;
+          return;
+        }
+        section.innerHTML = `<div class="posts-grid">${data.posts.map(gridTileHTML).join('')}</div>`;
+        window.__profilePosts = data.posts;
+      } catch (err) {
+        section.innerHTML = `<div class="card empty-state"><div class="icon">⚠️</div><div class="title">Could not load posts</div></div>`;
+      }
+    }
+
+    function gridTileHTML(post) {
+      if (post.image) {
+        return `<div class="posts-grid-item" onclick="showSinglePost(${post.id})"><img src="${resolveImage(post.image)}" loading="lazy" /></div>`;
+      }
+      return `<div class="posts-grid-item text-only" onclick="showSinglePost(${post.id})">${escapeHTML(post.caption.slice(0, 90))}</div>`;
+    }
+
+    function showSinglePost(postId) {
+      const post = (window.__profilePosts || []).find((p) => p.id === postId);
+      if (!post) return;
+      const container = document.getElementById('expandedFeed');
+      container.innerHTML = postCardHTML(post);
+      container.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function toggleFollow(targetId, btn) {
+      const isFollowing = btn.classList.contains('is-following');
+      btn.disabled = true;
+      try {
+        if (isFollowing) {
+          await apiFetch(`/unfollow/${targetId}`, { method: 'DELETE' });
+          btn.classList.remove('is-following', 'btn-follow');
+          btn.classList.add('btn-primary');
+          btn.textContent = 'Follow';
+        } else {
+          await apiFetch(`/follow/${targetId}`, { method: 'POST' });
+          btn.classList.add('is-following', 'btn-follow');
+          btn.classList.remove('btn-primary');
+          btn.textContent = 'Following';
+        }
+        loadProfile();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function openFollowList(type) {
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay show';
+      overlay.innerHTML = `<div class="modal-box modal-list"><div class="modal-title">${type === 'followers' ? 'Followers' : 'Following'}</div><div id="followListBody"><div class="spinner"></div></div></div>`;
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+
+      try {
+        const data = await apiFetch(`/users/${profileId}/${type}`);
+        const list = data[type];
+        const body = document.getElementById('followListBody');
+        if (!list.length) {
+          body.innerHTML = `<div class="empty-state" style="padding:20px;">No ${type} yet.</div>`;
+          return;
+        }
+        body.innerHTML = list.map((u) => `
+          <a href="profile.html?id=${u.id}" class="user-result-row">
+            <img class="avatar" src="${avatarFor(u)}" />
+            <div class="user-result-info">
+              <div class="user-result-name">${escapeHTML(u.fullname)}</div>
+              <div class="user-result-username">@${escapeHTML(u.username)}</div>
+            </div>
+          </a>`).join('');
+      } catch (err) {
+        document.getElementById('followListBody').innerHTML = `<div class="empty-state">Failed to load.</div>`;
+      }
+    }
+
+    loadProfile();
+    loadUserPosts();
+  </script>
+</body>
+</html>

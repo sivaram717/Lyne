@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Lyne</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="navbar-root"></div>
+
+  <div class="container" style="max-width:800px; padding-top:24px;">
+    <h2 style="margin-bottom:20px;">Your Dashboard</h2>
+
+    <div class="stats-grid" id="statsGrid">
+      <div class="card stat-card"><div class="spinner" style="margin:10px auto;"></div></div>
+    </div>
+
+    <h3 style="margin-bottom:14px;">Recent Activity</h3>
+    <div id="activityList"></div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/navbar.js"></script>
+  <script src="js/posts.js"></script>
+  <script>
+    Auth.requireLogin();
+    renderNavbar();
+    const currentUser = Auth.getUser();
+
+    async function loadDashboard() {
+      const statsGrid = document.getElementById('statsGrid');
+      const activityList = document.getElementById('activityList');
+      try {
+        const data = await apiFetch(`/users/${currentUser.id}/dashboard`);
+        statsGrid.innerHTML = `
+          <div class="card stat-card"><div class="num">${data.stats.totalPosts}</div><div class="label">Total Posts</div></div>
+          <div class="card stat-card"><div class="num">${data.stats.totalLikesReceived}</div><div class="label">Likes Received</div></div>
+          <div class="card stat-card"><div class="num">${data.stats.followers}</div><div class="label">Followers</div></div>
+          <div class="card stat-card"><div class="num">${data.stats.following}</div><div class="label">Following</div></div>
+        `;
+
+        if (!data.recentActivity.length) {
+          activityList.innerHTML = `<div class="card empty-state"><div class="icon">📭</div><div class="title">No posts yet</div><a href="create-post.html" class="btn btn-primary" style="margin-top:10px;">Create your first post</a></div>`;
+        } else {
+          activityList.innerHTML = data.recentActivity.map(postCardHTML).join('');
+        }
+      } catch (err) {
+        statsGrid.innerHTML = `<div class="card empty-state"><div class="icon">⚠️</div><div class="title">Could not load dashboard</div></div>`;
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

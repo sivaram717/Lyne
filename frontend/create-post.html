@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Post — Lyne</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="navbar-root"></div>
+
+  <div class="container" style="max-width:520px;">
+    <div class="card composer-card">
+      <h2 id="composerTitle" style="margin-bottom:20px;">Create Post</h2>
+
+      <form id="postForm" novalidate>
+        <div class="form-group">
+          <label class="form-label">Caption</label>
+          <textarea class="form-textarea" id="caption" maxlength="500" placeholder="What's on your mind?" required></textarea>
+          <div class="char-counter" id="charCounter">0 / 500</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Photo <span style="color:var(--text-muted); font-weight:400;">(optional)</span></label>
+          <div class="composer-dropzone" id="dropzone" onclick="document.getElementById('imageInput').click()">
+            <div id="dropzoneContent">
+              <div style="font-size:1.8rem;">📷</div>
+              <div>Click to upload or drag &amp; drop</div>
+              <div class="form-hint">JPEG, PNG, WEBP or GIF — max 5MB</div>
+            </div>
+          </div>
+          <input type="file" id="imageInput" accept="image/*" style="display:none;" />
+        </div>
+
+        <div class="form-error" id="formError"></div>
+
+        <div style="display:flex; gap:10px; margin-top:10px;">
+          <a href="feed.html" class="btn btn-secondary btn-full">Cancel</a>
+          <button type="submit" class="btn btn-primary btn-full" id="submitBtn">Post</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/navbar.js"></script>
+  <script>
+    Auth.requireLogin();
+    renderNavbar();
+
+    const params = new URLSearchParams(window.location.search);
+    const editId = params.get('edit');
+    let selectedFile = null;
+    let existingImage = null;
+
+    const captionEl = document.getElementById('caption');
+    const charCounter = document.getElementById('charCounter');
+    const dropzone = document.getElementById('dropzone');
+    const dropzoneContent = document.getElementById('dropzoneContent');
+    const imageInput = document.getElementById('imageInput');
+
+    captionEl.addEventListener('input', () => {
+      const len = captionEl.value.length;
+      charCounter.textContent = `${len} / 500`;
+      charCounter.classList.toggle('warn', len > 480);
+    });
+
+    function showImagePreview(src) {
+      dropzoneContent.innerHTML = `<img src="${src}" alt="preview" />`;
+    }
+
+    imageInput.addEventListener('change', () => {
+      const file = imageInput.files[0];
+      if (!file) return;
+      selectedFile = file;
+      showImagePreview(URL.createObjectURL(file));
+    });
+
+    ['dragover', 'dragleave', 'drop'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => e.preventDefault());
+    });
+    dropzone.addEventListener('dragover', () => dropzone.classList.add('dragover'));
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      dropzone.classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+      selectedFile = file;
+      showImagePreview(URL.createObjectURL(file));
+    });
+
+    async function loadExistingPost() {
+      if (!editId) return;
+      document.getElementById('composerTitle').textContent = 'Edit Post';
+      document.getElementById('submitBtn').textContent = 'Save Changes';
+      try {
+        const data = await apiFetch(`/posts/${editId}`);
+        captionEl.value = data.post.caption;
+        charCounter.textContent = `${data.post.caption.length} / 500`;
+        if (data.post.image) {
+          existingImage = data.post.image;
+          showImagePreview(resolveImage(data.post.image));
+        }
+      } catch (err) {
+        showToast('Could not load post for editing.', 'error');
+      }
+    }
+
+    document.getElementById('postForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = document.getElementById('submitBtn');
+      const formError = document.getElementById('formError');
+      formError.classList.remove('show');
+
+      const caption = captionEl.value.trim();
+      if (!caption) {
+        formError.textContent = 'Caption cannot be empty.';
+        formError.classList.add('show');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = editId ? 'Saving...' : 'Posting...';
+
+      try {
+        const formData = new FormData();
+        formData.append('caption', caption);
+        if (selectedFile) formData.append('image', selectedFile);
+
+        if (editId) {
+          await apiFetch(`/posts/${editId}`, { method: 'PUT', body: formData, isFormData: true });
+          showToast('Post updated!', 'success');
+        } else {
+          await apiFetch('/posts', { method: 'POST', body: formData, isFormData: true });
+          showToast('Post created!', 'success');
+        }
+        window.location.href = 'feed.html';
+      } catch (err) {
+        formError.textContent = err.message;
+        formError.classList.add('show');
+        submitBtn.disabled = false;
+        submitBtn.textContent = editId ? 'Save Changes' : 'Post';
+      }
+    });
+
+    loadExistingPost();
+  </script>
+</body>
+</html>

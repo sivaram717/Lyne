@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lyne — Connect. Share. Belong.</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="landing-nav">
+    <div class="navbar-brand">Lyne</div>
+    <div style="display:flex; gap:10px;">
+      <a href="login.html" class="btn btn-outline">Log In</a>
+      <a href="register.html" class="btn btn-primary">Sign Up</a>
+    </div>
+  </header>
+
+  <section class="landing-hero">
+    <h1>Where your <span>moments</span> find their people.</h1>
+    <p>Share photos and thoughts, follow people you admire, and build a feed that feels like home.</p>
+    <a href="register.html" class="btn btn-primary">Get Started — It's Free</a>
+  </section>
+
+  <section class="landing-features">
+    <div class="card feature-card">
+      <div class="emoji">📸</div>
+      <h3>Share Anything</h3>
+      <p>Post photos or text updates in seconds.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="emoji">❤️</div>
+      <h3>Like &amp; Comment</h3>
+      <p>Engage with the posts that matter to you.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="emoji">🤝</div>
+      <h3>Follow Friends</h3>
+      <p>Build your circle and grow your feed.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="emoji">🔍</div>
+      <h3>Discover People</h3>
+      <p>Search and connect with new profiles.</p>
+    </div>
+  </section>
+
+  <footer style="text-align:center; padding:30px; color:var(--text-muted); font-size:0.82rem;">
+    &copy; 2026 Lyne. Built with Node.js &amp; Express.
+  </footer>
+
+  <script src="js/api.js"></script>
+  <script>
+    if (Auth.isLoggedIn()) window.location.href = 'feed.html';
+  </script>
+</body>
+</html>

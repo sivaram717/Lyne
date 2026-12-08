@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edit Profile — Lyne</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="navbar-root"></div>
+
+  <div class="container" style="max-width:520px;">
+    <div class="card composer-card">
+      <h2 style="margin-bottom:20px;">Edit Profile</h2>
+
+      <div style="text-align:center; margin-bottom:20px;">
+        <img id="previewAvatar" class="profile-avatar-lg" src="" alt="avatar" style="cursor:pointer;" onclick="document.getElementById('imageInput').click()" />
+        <div style="font-size:0.8rem; color:var(--text-secondary); margin-top:6px;">Click avatar to change photo</div>
+        <input type="file" id="imageInput" accept="image/*" style="display:none;" />
+      </div>
+
+      <form id="editForm" novalidate>
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input class="form-input" id="fullname" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-input" id="email" type="email" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Bio</label>
+          <textarea class="form-textarea" id="bio" maxlength="300"></textarea>
+          <div class="char-counter" id="bioCounter">0 / 300</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">New Password <span style="color:var(--text-muted); font-weight:400;">(optional)</span></label>
+          <input class="form-input" id="password" type="password" placeholder="Leave blank to keep current password" />
+        </div>
+        <div class="form-error" id="formError"></div>
+        <div style="display:flex; gap:10px; margin-top:8px;">
+          <a href="profile.html" class="btn btn-secondary btn-full" id="cancelBtn">Cancel</a>
+          <button type="submit" class="btn btn-primary btn-full" id="saveBtn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/navbar.js"></script>
+  <script>
+    Auth.requireLogin();
+    renderNavbar();
+
+    const currentUser = Auth.getUser();
+    document.getElementById('cancelBtn').href = `profile.html?id=${currentUser.id}`;
+    document.getElementById('fullname').value = currentUser.fullname;
+    document.getElementById('email').value = currentUser.email;
+    document.getElementById('bio').value = currentUser.bio || '';
+    document.getElementById('previewAvatar').src = avatarFor(currentUser);
+    document.getElementById('bioCounter').textContent = `${(currentUser.bio || '').length} / 300`;
+
+    let selectedFile = null;
+    const imageInput = document.getElementById('imageInput');
+    imageInput.addEventListener('change', () => {
+      const file = imageInput.files[0];
+      if (!file) return;
+      selectedFile = file;
+      document.getElementById('previewAvatar').src = URL.createObjectURL(file);
+    });
+
+    document.getElementById('bio').addEventListener('input', (e) => {
+      document.getElementById('bioCounter').textContent = `${e.target.value.length} / 300`;
+    });
+
+    document.getElementById('editForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('saveBtn');
+      const formError = document.getElementById('formError');
+      formError.classList.remove('show');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
+      try {
+        const formData = new FormData();
+        formData.append('fullname', document.getElementById('fullname').value.trim());
+        formData.append('email', document.getElementById('email').value.trim());
+        formData.append('bio', document.getElementById('bio').value.trim());
+        const password = document.getElementById('password').value;
+        if (password) formData.append('password', password);
+        if (selectedFile) formData.append('profile_image', selectedFile);
+
+        const data = await apiFetch(`/users/${currentUser.id}`, { method: 'PUT', body: formData, isFormData: true });
+        Auth.setSession(Auth.getToken(), data.user);
+        showToast('Profile updated!', 'success');
+        window.location.href = `profile.html?id=${currentUser.id}`;
+      } catch (err) {
+        formError.textContent = err.message;
+        formError.classList.add('show');
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Changes';
+      }
+    });
+  </script>
+</body>
+</html>

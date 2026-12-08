@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home — Lyne</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+
+</head>
+<body>
+  <div id="navbar-root"></div>
+
+  <div class="page-layout">
+    <aside class="sidebar">
+      <div class="card sidebar-card">
+        <img class="sidebar-avatar" id="sbAvatar" src="" alt="avatar" />
+        <div class="sidebar-name" id="sbFullname">—</div>
+        <div class="sidebar-username" id="sbUsername">—</div>
+        <div class="sidebar-stats">
+          <div><div class="sidebar-stat-num" id="sbPosts">0</div><div class="sidebar-stat-label">Posts</div></div>
+          <div><div class="sidebar-stat-num" id="sbFollowers">0</div><div class="sidebar-stat-label">Followers</div></div>
+          <div><div class="sidebar-stat-num" id="sbFollowing">0</div><div class="sidebar-stat-label">Following</div></div>
+        </div>
+      </div>
+      <nav class="card sidebar-nav" style="padding:10px;">
+        <a href="feed.html" class="active">🏠 Home Feed</a>
+        <a href="#" id="sbProfileLink">👤 My Profile</a>
+        <a href="create-post.html">➕ Create Post</a>
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="search.html">🔍 Search</a>
+      </nav>
+    </aside>
+
+    <main class="feed-column">
+      <a href="create-post.html" class="card create-post-shortcut" style="text-decoration:none;">
+        <img class="post-avatar" id="shortcutAvatar" src="" alt="you" />
+        <input type="text" placeholder="What's on your mind?" readonly style="cursor:pointer;" />
+      </a>
+
+      <div id="feedContainer">
+        <div class="skeleton skeleton-post"></div>
+        <div class="skeleton skeleton-post"></div>
+      </div>
+
+      <div style="text-align:center; margin-top:10px;">
+        <button class="btn btn-secondary" id="loadMoreBtn" style="display:none;">Load more</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/navbar.js"></script>
+  <script src="js/posts.js"></script>
+  <script>
+    Auth.requireLogin();
+    renderNavbar('feed');
+
+    const currentUser = Auth.getUser();
+    document.getElementById('sbAvatar').src = avatarFor(currentUser);
+    document.getElementById('shortcutAvatar').src = avatarFor(currentUser);
+    document.getElementById('sbFullname').textContent = currentUser.fullname;
+    document.getElementById('sbUsername').textContent = `@${currentUser.username}`;
+    document.getElementById('sbProfileLink').href = `profile.html?id=${currentUser.id}`;
+
+    let page = 1;
+    const limit = 10;
+
+    async function loadSidebarStats() {
+      try {
+        const data = await apiFetch(`/users/${currentUser.id}`);
+        document.getElementById('sbPosts').textContent = data.user.stats.posts;
+        document.getElementById('sbFollowers').textContent = data.user.stats.followers;
+        document.getElementById('sbFollowing').textContent = data.user.stats.following;
+      } catch (err) { /* silent */ }
+    }
+
+    async function loadFeed(append = false) {
+      const container = document.getElementById('feedContainer');
+      const loadMoreBtn = document.getElementById('loadMoreBtn');
+      try {
+        const data = await apiFetch(`/posts?page=${page}&limit=${limit}`);
+        if (!append) container.innerHTML = '';
+        else document.querySelector('.skeleton-post-loader')?.remove();
+
+        if (page === 1 && data.posts.length === 0) {
+          container.innerHTML = `
+            <div class="card empty-state">
+              <div class="icon">📭</div>
+              <div class="title">Your feed is empty</div>
+              <p>Follow people or create your first post to get started.</p>
+              <div style="margin-top:16px; display:flex; gap:10px; justify-content:center;">
+                <a href="search.html" class="btn btn-outline">Find People</a>
+                <a href="create-post.html" class="btn btn-primary">Create Post</a>
+              </div>
+            </div>`;
+          loadMoreBtn.style.display = 'none';
+          return;
+        }
+
+        container.insertAdjacentHTML('beforeend', data.posts.map(postCardHTML).join(''));
+        loadMoreBtn.style.display = data.posts.length === limit ? 'inline-flex' : 'none';
+      } catch (err) {
+        container.innerHTML = `<div class="card empty-state"><div class="icon">⚠️</div><div class="title">Could not load feed</div><p>${escapeHTML(err.message)}</p></div>`;
+      }
+    }
+
+    document.getElementById('loadMoreBtn').addEventListener('click', () => {
+      page += 1;
+      loadFeed(true);
+    });
+
+    loadSidebarStats();
+    loadFeed();
+  </script>
+</body>
+</html>

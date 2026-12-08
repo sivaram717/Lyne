@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Search — Lyne</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="navbar-root"></div>
+
+  <div class="container" style="max-width:600px;">
+    <div class="search-hero">
+      <div style="position:relative;">
+        <span style="position:absolute; left:16px; top:50%; transform:translateY(-50%); opacity:0.5;">🔍</span>
+        <input type="text" id="searchInput" class="form-input search-input-lg" placeholder="Search by username or full name..." autofocus />
+      </div>
+    </div>
+
+    <div id="resultsContainer"></div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/navbar.js"></script>
+  <script>
+    Auth.requireLogin();
+    renderNavbar();
+
+    const searchInput = document.getElementById('searchInput');
+    const resultsContainer = document.getElementById('resultsContainer');
+    let debounceTimer;
+
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      const q = searchInput.value.trim();
+      if (!q) {
+        resultsContainer.innerHTML = `<div class="empty-state"><div class="icon">👋</div><div class="title">Search for people</div><p>Find friends by their username or full name.</p></div>`;
+        return;
+      }
+      resultsContainer.innerHTML = '<div class="spinner"></div>';
+      debounceTimer = setTimeout(async () => {
+        try {
+          const data = await apiFetch(`/users/search?username=${encodeURIComponent(q)}`);
+          renderResults(data.users);
+        } catch (err) {
+          resultsContainer.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><div class="title">Search failed</div></div>`;
+        }
+      }, 300);
+    });
+
+    function renderResults(users) {
+      if (!users.length) {
+        resultsContainer.innerHTML = `<div class="empty-state"><div class="icon">🔎</div><div class="title">No users found</div><p>Try a different search term.</p></div>`;
+        return;
+      }
+      resultsContainer.innerHTML = `<div class="card">${users.map((u) => `
+        <a href="profile.html?id=${u.id}" class="user-result-row" style="border-bottom:1px solid var(--border-color);">
+          <img class="avatar" src="${avatarFor(u)}" />
+          <div class="user-result-info">
+            <div class="user-result-name">${escapeHTML(u.fullname)}</div>
+            <div class="user-result-username">@${escapeHTML(u.username)}</div>
+            ${u.bio ? `<div style="font-size:0.8rem; color:var(--text-secondary); margin-top:2px;">${escapeHTML(u.bio)}</div>` : ''}
+          </div>
+        </a>`).join('')}</div>`;
+    }
+
+    // Initial empty state
+    resultsContainer.innerHTML = `<div class="empty-state"><div class="icon">👋</div><div class="title">Search for people</div><p>Find friends by their username or full name.</p></div>`;
+  </script>
+</body>
+</html>

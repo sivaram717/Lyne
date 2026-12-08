@@ -1,0 +1,9 @@
+node_modules/
+.env
+database/social_media.sqlite3
+uploads/profiles/*
+uploads/posts/*
+!uploads/profiles/.gitkeep
+!uploads/posts/.gitkeep
+npm-debug.log*
+.DS_Store
